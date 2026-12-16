@@ -1,0 +1,656 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Double Take Harbor — Spot the Difference</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:Georgia,'Times New Roman',serif;background:#f3e9d2;color:#22343a}
+header{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 14px 6px}
+h1{font-size:26px;margin:0;letter-spacing:.5px}h1 span{color:#c2502e}
+.sub{font-style:italic;color:#6b5a43;font-size:14px;margin-right:auto}
+.pill{background:#fffdf6;border:2px solid #22343a;border-radius:12px;padding:5px 12px;font-weight:bold;box-shadow:2px 2px 0 #22343a;font-size:15px}
+.pill small{display:block;font-size:9px;letter-spacing:2px;color:#8a7a5f}
+#remain{background:#c2502e;color:#fff}#remain small{color:#ffd9c9}
+.bar{display:flex;flex-wrap:wrap;gap:7px;align-items:center;padding:4px 14px 10px}
+button,select{font:inherit;font-weight:bold;background:#fffdf6;border:2px solid #22343a;border-radius:10px;padding:6px 13px;cursor:pointer;box-shadow:2px 2px 0 #22343a}
+button:hover{transform:translate(-1px,-1px)}button.on{background:#17635d;color:#fff}
+#dots{display:flex;gap:5px;margin-left:auto}.dot{width:15px;height:15px;border-radius:50%;border:2px solid #22343a;background:#fffdf6}
+.dot.found{background:#e9a13b}
+main{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:0 12px}
+figure{margin:0}figcaption{display:flex;justify-content:space-between;font-weight:bold;letter-spacing:2px;font-size:13px;padding:2px 2px 5px}
+figcaption b{color:#c2502e}
+.panel{position:relative;border:3px solid #22343a;border-radius:14px;overflow:hidden;background:#e8dcc0;cursor:crosshair;line-height:0}
+.panel img{width:100%;height:auto;display:block;user-select:none;-webkit-user-drag:none}
+.ring{position:absolute;border:4px solid #e83e6b;border-radius:50%;transform:translate(-50%,-50%);pointer-events:none;box-shadow:0 0 0 2px #fff8}
+.ring::after{content:'✓';position:absolute;top:-14px;right:-10px;background:#e83e6b;color:#fff;border-radius:50%;width:20px;height:20px;font-size:13px;line-height:20px;text-align:center;font-weight:bold}
+.ring.hintpulse{border-color:#ffb400;animation:pulse .5s 4 alternate}
+@keyframes pulse{from{scale:.8}to{scale:1.25}}
+.xmark{position:absolute;color:#d33;font-size:30px;font-weight:bold;transform:translate(-50%,-50%);pointer-events:none;text-shadow:0 0 4px #fff}
+.shake{animation:shake .3s}@keyframes shake{25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
+#win{display:none;margin:14px auto;max-width:560px;text-align:center;background:#fffdf6;border:3px solid #22343a;border-radius:16px;padding:20px;box-shadow:4px 4px 0 #22343a}
+#win h2{margin:0 0 6px;color:#17635d}.stars{font-size:34px;color:#e9a13b;letter-spacing:6px}
+footer{padding:10px 16px 18px;color:#6b5a43;font-size:14px}
+.zoomed main{grid-template-columns:1fr}.zoomed .panel img{width:160%;max-width:none}
+.zoomwrap{overflow:auto}
+@media(max-width:760px){main{grid-template-columns:1fr}h1{font-size:20px}.sub{display:none}.pill{padding:3px 8px;font-size:13px}button,select{padding:5px 9px;font-size:14px}}
+</style></head><body>
+<header><h1>DOUBLE TAKE <span>HARBOR</span></h1><div class="sub">One painted harbor, two pictures. Tap every difference.</div>
+<div class="pill"><small>SCENE</small><span id="sceneName"></span></div>
+<div class="pill" id="remain"><small>REMAINING</small><span id="remainN"></span></div>
+<div class="pill"><small>TIME</small><span id="time">4:00</span></div>
+<div class="pill"><small>SCORE</small><span id="score">0</span></div>
+<div class="pill"><small>STREAK</small><span id="streak">×0</span></div></header>
+<div class="bar" id="modes"></div>
+<main id="board">
+<figure><figcaption><span>ORIGINAL</span></figcaption><div class="panel" id="panelA"><img id="imgA" alt="Original painted harbor picture"></div></figure>
+<figure><figcaption><span>DOUBLE TAKE</span><b id="remain2"></b></figcaption><div class="panel" id="panelB"><img id="imgB" alt="Altered painted harbor picture"></div></figure>
+</main>
+<section id="win"><h2 id="winTitle"></h2><div class="stars" id="winStars"></div><p id="winText"></p>
+<button id="nextBtn"></button> <button id="replayBtn">Replay scene</button></section>
+<footer>Tip: scan silhouettes first, then colours, then tiny props — a missing gull, a changed sign, a moved clock hand. Wrong taps cost 5 seconds in timed modes. H = hint, Z = zoom, arrow keys + Enter play by keyboard.</footer>
+<script>
+const LEVELS=[
+ {
+  "name": "Harbor Morning",
+  "a": "scenes/level1a.jpg",
+  "b": "scenes/level1b.jpg",
+  "diffs": [
+   {
+    "id": "hat-child",
+    "label": "Child hat colour",
+    "x": 18.5,
+    "y": 57.0,
+    "r": 2.72
+   },
+   {
+    "id": "bucket",
+    "label": "Red bucket colour",
+    "x": 26.5,
+    "y": 86.5,
+    "r": 2.38
+   },
+   {
+    "id": "lifebuoy",
+    "label": "Lifebuoy colour",
+    "x": 72.5,
+    "y": 53.5,
+    "r": 1.87
+   },
+   {
+    "id": "shutter",
+    "label": "Cafe shutter colour",
+    "x": 17.0,
+    "y": 18.0,
+    "r": 6.38
+   },
+   {
+    "id": "cafe-e",
+    "label": "Missing letter on CAFE sign",
+    "x": 26.8,
+    "y": 22.5,
+    "r": 2.04
+   },
+   {
+    "id": "gull-roof",
+    "label": "Missing gull on roof",
+    "x": 26.0,
+    "y": 32.0,
+    "r": 2.38
+   },
+   {
+    "id": "lamp",
+    "label": "Lighthouse lamp dark",
+    "x": 81.0,
+    "y": 11.5,
+    "r": 1.61
+   },
+   {
+    "id": "cat",
+    "label": "Cat coat colour",
+    "x": 24.5,
+    "y": 67.0,
+    "r": 3.57
+   },
+   {
+    "id": "sunflower",
+    "label": "Sunflower colour",
+    "x": 48.0,
+    "y": 58.0,
+    "r": 2.21
+   },
+   {
+    "id": "fisher-hat",
+    "label": "Fisher hat colour",
+    "x": 66.0,
+    "y": 45.0,
+    "r": 2.21
+   },
+   {
+    "id": "buoy",
+    "label": "Boat buoy colour",
+    "x": 85.5,
+    "y": 63.0,
+    "r": 2.04
+   },
+   {
+    "id": "gull-sky",
+    "label": "Missing flying gull",
+    "x": 64.0,
+    "y": 18.0,
+    "r": 2.21
+   },
+   {
+    "id": "clock",
+    "label": "Clock hands moved",
+    "x": 43.5,
+    "y": 18.5,
+    "r": 1.7
+   },
+   {
+    "id": "oranges",
+    "label": "Market oranges colour",
+    "x": 30.0,
+    "y": 52.0,
+    "r": 1.87
+   },
+   {
+    "id": "starfish",
+    "label": "Missing starfish",
+    "x": 42.5,
+    "y": 92.0,
+    "r": 1.53
+   },
+   {
+    "id": "flowers",
+    "label": "Pink flowers colour",
+    "x": 6.0,
+    "y": 65.0,
+    "r": 2.89
+   },
+   {
+    "id": "sail",
+    "label": "Model boat sail colour",
+    "x": 53.0,
+    "y": 84.5,
+    "r": 2.89
+   },
+   {
+    "id": "gull-post",
+    "label": "Missing gull on post",
+    "x": 93.0,
+    "y": 64.0,
+    "r": 3.4
+   }
+  ]
+ },
+ {
+  "name": "Market Close-Up",
+  "a": "scenes/level2a.jpg",
+  "b": "scenes/level2b.jpg",
+  "diffs": [
+   {
+    "id": "shutter",
+    "label": "Cafe shutter colour",
+    "x": 23.62,
+    "y": 10.9,
+    "r": 6.93
+   },
+   {
+    "id": "cafe-e",
+    "label": "Missing letter on CAFE sign",
+    "x": 37.23,
+    "y": 15.79,
+    "r": 2.22
+   },
+   {
+    "id": "gull-roof",
+    "label": "Missing gull on roof",
+    "x": 36.12,
+    "y": 26.11,
+    "r": 3.31
+   },
+   {
+    "id": "cat",
+    "label": "Cat coat colour",
+    "x": 34.04,
+    "y": 64.14,
+    "r": 3.88
+   },
+   {
+    "id": "sunflower",
+    "label": "Sunflower colour",
+    "x": 66.69,
+    "y": 54.36,
+    "r": 2.4
+   },
+   {
+    "id": "hat-child",
+    "label": "Child hat colour",
+    "x": 25.7,
+    "y": 53.28,
+    "r": 2.96
+   },
+   {
+    "id": "bucket",
+    "label": "Red bucket colour",
+    "x": 36.82,
+    "y": 85.33,
+    "r": 2.59
+   },
+   {
+    "id": "oranges",
+    "label": "Market oranges colour",
+    "x": 41.68,
+    "y": 47.84,
+    "r": 2.13
+   },
+   {
+    "id": "flowers",
+    "label": "Pink flowers colour",
+    "x": 8.34,
+    "y": 61.97,
+    "r": 3.14
+   },
+   {
+    "id": "sail",
+    "label": "Model boat sail colour",
+    "x": 73.63,
+    "y": 83.16,
+    "r": 3.14
+   },
+   {
+    "id": "clock",
+    "label": "Clock hands moved",
+    "x": 60.43,
+    "y": 11.44,
+    "r": 1.85
+   },
+   {
+    "id": "starfish",
+    "label": "Missing starfish",
+    "x": 59.04,
+    "y": 91.31,
+    "r": 1.89
+   }
+  ]
+ },
+ {
+  "name": "Lighthouse Bay",
+  "a": "scenes/level3a.jpg",
+  "b": "scenes/level3b.jpg",
+  "diffs": [
+   {
+    "id": "lamp",
+    "label": "Lighthouse lamp dark",
+    "x": 71.23,
+    "y": 13.07,
+    "r": 1.84
+   },
+   {
+    "id": "buoy",
+    "label": "Boat buoy colour",
+    "x": 78.04,
+    "y": 71.62,
+    "r": 2.32
+   },
+   {
+    "id": "gull-sky",
+    "label": "Missing flying gull",
+    "x": 45.49,
+    "y": 20.46,
+    "r": 3.35
+   },
+   {
+    "id": "fisher-hat",
+    "label": "Fisher hat colour",
+    "x": 48.52,
+    "y": 51.15,
+    "r": 2.51
+   },
+   {
+    "id": "lifebuoy",
+    "label": "Lifebuoy colour",
+    "x": 58.36,
+    "y": 60.82,
+    "r": 2.13
+   },
+   {
+    "id": "gull-post",
+    "label": "Missing gull on post",
+    "x": 89.4,
+    "y": 72.75,
+    "r": 3.87
+   },
+   {
+    "id": "clock",
+    "label": "Clock hands moved",
+    "x": 14.45,
+    "y": 21.03,
+    "r": 1.93
+   },
+   {
+    "id": "sunflower",
+    "label": "Sunflower colour",
+    "x": 21.26,
+    "y": 65.93,
+    "r": 2.51
+   },
+   {
+    "id": "sail",
+    "label": "Model boat sail colour",
+    "x": 28.83,
+    "y": 96.06,
+    "r": 3.29
+   }
+  ]
+ },
+ {
+  "name": "Golden Dusk",
+  "a": "scenes/level4a.jpg",
+  "b": "scenes/level4b.jpg",
+  "diffs": [
+   {
+    "id": "gull-post",
+    "label": "Missing gull on post",
+    "x": 93.0,
+    "y": 64.0,
+    "r": 3.4
+   },
+   {
+    "id": "sail",
+    "label": "Model boat sail colour",
+    "x": 53.0,
+    "y": 84.5,
+    "r": 2.89
+   },
+   {
+    "id": "flowers",
+    "label": "Pink flowers colour",
+    "x": 6.0,
+    "y": 65.0,
+    "r": 2.89
+   },
+   {
+    "id": "starfish",
+    "label": "Missing starfish",
+    "x": 42.5,
+    "y": 92.0,
+    "r": 1.53
+   },
+   {
+    "id": "oranges",
+    "label": "Market oranges colour",
+    "x": 30.0,
+    "y": 52.0,
+    "r": 1.87
+   },
+   {
+    "id": "clock",
+    "label": "Clock hands moved",
+    "x": 43.5,
+    "y": 18.5,
+    "r": 1.7
+   },
+   {
+    "id": "gull-sky",
+    "label": "Missing flying gull",
+    "x": 64.0,
+    "y": 18.0,
+    "r": 2.21
+   },
+   {
+    "id": "buoy",
+    "label": "Boat buoy colour",
+    "x": 85.5,
+    "y": 63.0,
+    "r": 2.04
+   },
+   {
+    "id": "fisher-hat",
+    "label": "Fisher hat colour",
+    "x": 66.0,
+    "y": 45.0,
+    "r": 2.21
+   },
+   {
+    "id": "sunflower",
+    "label": "Sunflower colour",
+    "x": 48.0,
+    "y": 58.0,
+    "r": 2.21
+   },
+   {
+    "id": "cat",
+    "label": "Cat coat colour",
+    "x": 24.5,
+    "y": 67.0,
+    "r": 3.57
+   },
+   {
+    "id": "lamp",
+    "label": "Lighthouse lamp dark",
+    "x": 81.0,
+    "y": 11.5,
+    "r": 1.61
+   },
+   {
+    "id": "gull-roof",
+    "label": "Missing gull on roof",
+    "x": 26.0,
+    "y": 32.0,
+    "r": 2.38
+   },
+   {
+    "id": "cafe-e",
+    "label": "Missing letter on CAFE sign",
+    "x": 26.8,
+    "y": 22.5,
+    "r": 2.04
+   },
+   {
+    "id": "shutter",
+    "label": "Cafe shutter colour",
+    "x": 17.0,
+    "y": 18.0,
+    "r": 6.38
+   },
+   {
+    "id": "lifebuoy",
+    "label": "Lifebuoy colour",
+    "x": 72.5,
+    "y": 53.5,
+    "r": 1.87
+   },
+   {
+    "id": "bucket",
+    "label": "Red bucket colour",
+    "x": 26.5,
+    "y": 86.5,
+    "r": 2.38
+   },
+   {
+    "id": "hat-child",
+    "label": "Child hat colour",
+    "x": 18.5,
+    "y": 57.0,
+    "r": 2.72
+   }
+  ]
+ },
+ {
+  "name": "Foreground Finds",
+  "a": "scenes/level5a.jpg",
+  "b": "scenes/level5b.jpg",
+  "diffs": [
+   {
+    "id": "bucket",
+    "label": "Red bucket colour",
+    "x": 25.55,
+    "y": 78.24,
+    "r": 3.84
+   },
+   {
+    "id": "starfish",
+    "label": "Missing starfish",
+    "x": 42.21,
+    "y": 87.1,
+    "r": 2.47
+   },
+   {
+    "id": "sail",
+    "label": "Model boat sail colour",
+    "x": 53.15,
+    "y": 75.01,
+    "r": 4.66
+   },
+   {
+    "id": "cat",
+    "label": "Cat coat colour",
+    "x": 23.46,
+    "y": 46.8,
+    "r": 5.76
+   },
+   {
+    "id": "hat-child",
+    "label": "Child hat colour",
+    "x": 17.21,
+    "y": 30.68,
+    "r": 4.38
+   },
+   {
+    "id": "sunflower",
+    "label": "Sunflower colour",
+    "x": 47.94,
+    "y": 32.29,
+    "r": 3.56
+   },
+   {
+    "id": "lifebuoy",
+    "label": "Lifebuoy colour",
+    "x": 73.47,
+    "y": 25.04,
+    "r": 3.01
+   },
+   {
+    "id": "buoy",
+    "label": "Boat buoy colour",
+    "x": 87.01,
+    "y": 40.35,
+    "r": 3.29
+   },
+   {
+    "id": "gull-post",
+    "label": "Missing gull on post",
+    "x": 94.82,
+    "y": 41.96,
+    "r": 5.48
+   },
+   {
+    "id": "flowers",
+    "label": "Pink flowers colour",
+    "x": 4.19,
+    "y": 43.58,
+    "r": 4.66
+   },
+   {
+    "id": "fisher-hat",
+    "label": "Fisher hat colour",
+    "x": 66.7,
+    "y": 11.34,
+    "r": 3.56
+   }
+  ]
+ }
+];
+const MODES=[['Easy',5,300],['Normal',10,240],['Hard',15,240],['Zen',10,0],['Daily',10,240]];
+let level=0,mode=1,diffs=[],found=new Set(),score=0,streak=0,hints=3,timeLeft=240,timer=null,wrong=0,started=false;
+const $=id=>document.getElementById(id);
+let audio=null;function beep(f,d=.12,type='sine',g=.15){try{audio=audio||new(window.AudioContext||window.webkitAudioContext)();const o=audio.createOscillator(),v=audio.createGain();o.type=type;o.frequency.value=f;v.gain.setValueAtTime(g,audio.currentTime);v.gain.exponentialRampToValueAtTime(.001,audio.currentTime+d);o.connect(v).connect(audio.destination);o.start();o.stop(audio.currentTime+d)}catch(e){}}
+function dailyLevel(){const d=new Date();return (d.getFullYear()*372+d.getMonth()*31+d.getDate())%LEVELS.length}
+function buildBar(){
+ const bar=$('modes');bar.innerHTML='';
+ MODES.forEach((m,i)=>{const b=document.createElement('button');b.textContent=m[0]+' '+m[1];b.className=i===mode?'on':'';b.onclick=()=>{mode=i;if(m[0]==='Daily')level=dailyLevel();start()};bar.appendChild(b)});
+ const hint=document.createElement('button');hint.textContent='💡 Hint '+hints;hint.id='hintBtn';hint.onclick=useHint;bar.appendChild(hint);
+ const zoom=document.createElement('button');zoom.textContent='🔍 Zoom';zoom.onclick=()=>document.body.classList.toggle('zoomed');bar.appendChild(zoom);
+ const rs=document.createElement('button');rs.textContent='↺ Restart';rs.onclick=start;bar.appendChild(rs);
+ const sel=document.createElement('select');sel.setAttribute('aria-label','Scene');
+ LEVELS.forEach((l,i)=>{const o=document.createElement('option');o.value=i;o.textContent=(i+1)+' · '+l.name;sel.appendChild(o)});
+ sel.value=level;sel.onchange=()=>{level=+sel.value;start()};bar.appendChild(sel);
+ const dots=document.createElement('div');dots.id='dots';bar.appendChild(dots);
+}
+function start(){
+ const lv=LEVELS[level],count=Math.min(MODES[mode][1],lv.diffs.length);
+ diffs=lv.diffs.slice(0,count);found=new Set();score=0;streak=0;hints=3;wrong=0;started=true;
+ timeLeft=MODES[mode][2];
+ $('sceneName').textContent=lv.name;$('imgA').src=lv.a;$('imgB').src=lv.b;
+ document.querySelectorAll('.ring,.xmark').forEach(e=>e.remove());
+ $('win').style.display='none';buildBar();updateHud();
+ clearInterval(timer);
+ if(timeLeft>0)timer=setInterval(()=>{timeLeft--;updateHud();if(timeLeft<=0){clearInterval(timer);endGame(false)}},1000);
+}
+function updateHud(){
+ const rem=diffs.length-found.size;
+ $('remainN').textContent=rem;$('remain2').textContent=rem+' REMAINING';
+ $('score').textContent=score;$('streak').textContent='×'+streak;
+ $('time').textContent=timeLeft>0?Math.floor(timeLeft/60)+':'+String(timeLeft%60).padStart(2,'0'):'∞';
+ const dots=$('dots');if(dots){dots.innerHTML='';diffs.forEach((d,i)=>{const s=document.createElement('span');s.className='dot'+(found.has(d.id)?' found':'');dots.appendChild(s)})}
+ const hb=$('hintBtn');if(hb)hb.textContent='💡 Hint '+hints;
+}
+function ring(panel,d,cls=''){const r=document.createElement('div');r.className='ring '+cls;
+ const size=Math.min(92,Math.max(34,d.r*2*panel.clientWidth/100));r.style.width=r.style.height=size+'px';
+ r.style.left=d.x+'%';r.style.top=d.y+'%';panel.appendChild(r);return r}
+function tap(panel,ev){
+ if(!started)return;const rect=panel.getBoundingClientRect();
+ const x=(ev.clientX-rect.left)/rect.width*100,y=(ev.clientY-rect.top)/rect.height*100;
+ const aspect=rect.width/rect.height;
+ let best=null,bd=1e9;
+ for(const d of diffs){if(found.has(d.id))continue;
+  const dist=Math.hypot((x-d.x)*aspect,y-d.y);if(dist<bd){bd=dist;best=d}}
+ if(best&&bd<=Math.max(3.2,best.r*1.15)){
+  found.add(best.id);streak++;score+=100+streak*20;beep(880,.15);setTimeout(()=>beep(1320,.18),90);
+  ring($('panelA'),best);ring($('panelB'),best);updateHud();
+  if(found.size===diffs.length)endGame(true);
+ }else{
+  streak=0;wrong++;score=Math.max(0,score-25);beep(180,.2,'square',.08);
+  if(timeLeft>0)timeLeft=Math.max(0,timeLeft-5);
+  const xm=document.createElement('div');xm.className='xmark';xm.textContent='✕';
+  xm.style.left=x+'%';xm.style.top=y+'%';panel.appendChild(xm);setTimeout(()=>xm.remove(),700);
+  panel.classList.remove('shake');void panel.offsetWidth;panel.classList.add('shake');updateHud();
+ }
+}
+function useHint(){
+ const left=diffs.filter(d=>!found.has(d.id));
+ if(!left.length||hints<=0)return;hints--;score=Math.max(0,score-50);
+ const d=left[0];const r1=ring($('panelA'),d,'hintpulse'),r2=ring($('panelB'),d,'hintpulse');
+ setTimeout(()=>{r1.remove();r2.remove()},2100);beep(660,.2);updateHud();
+}
+function endGame(won){
+ started=false;clearInterval(timer);
+ const stars=won?(wrong===0&&hints===3?3:wrong<=3?2:1):0;
+ $('winTitle').textContent=won?'Scene cleared: '+LEVELS[level].name+'!':'Time up — '+found.size+' of '+diffs.length+' found';
+ $('winStars').textContent='★★★'.slice(0,stars)+'☆☆☆'.slice(0,3-stars);
+ const next=LEVELS[(level+1)%LEVELS.length];
+ $('winText').textContent=won?('Score '+score+'. Next scene is a different view of the harbor: '+next.name+'.'):'The unfound differences stay hidden. Try again, or use a hint.';
+ $('nextBtn').textContent='Next: '+next.name+' →';
+ $('win').style.display='block';$('win').scrollIntoView({behavior:'smooth'});
+ if(won){beep(784,.2);setTimeout(()=>beep(988,.2),160);setTimeout(()=>beep(1175,.35),320)}
+}
+$('panelA').addEventListener('click',e=>tap($('panelA'),e));
+$('panelB').addEventListener('click',e=>tap($('panelB'),e));
+$('nextBtn').onclick=()=>{level=(level+1)%LEVELS.length;start();window.scrollTo({top:0,behavior:'smooth'})};
+$('replayBtn').onclick=start;
+let kx=50,ky=50;
+document.addEventListener('keydown',e=>{
+ if(e.key==='h'||e.key==='H')useHint();
+ if(e.key==='z'||e.key==='Z')document.body.classList.toggle('zoomed');
+ const step=e.shiftKey?5:2;
+ if(e.key.startsWith('Arrow')){e.preventDefault();
+  if(e.key==='ArrowLeft')kx-=step;if(e.key==='ArrowRight')kx+=step;
+  if(e.key==='ArrowUp')ky-=step;if(e.key==='ArrowDown')ky+=step;
+  kx=Math.max(0,Math.min(100,kx));ky=Math.max(0,Math.min(100,ky));
+  document.querySelectorAll('.xmark.kb').forEach(n=>n.remove());
+  for(const p of[$('panelA'),$('panelB')]){const m=document.createElement('div');m.className='xmark kb';m.textContent='+';m.style.color='#17635d';m.style.left=kx+'%';m.style.top=ky+'%';p.appendChild(m)}}
+ if(e.key==='Enter'){const p=$('panelB'),r=p.getBoundingClientRect();
+  tap(p,{clientX:r.left+kx/100*r.width,clientY:r.top+ky/100*r.height})}
+});
+start();
+</script></body></html>
