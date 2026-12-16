@@ -1,49 +1,42 @@
-// Double Take Harbor — static server for the game/ folder.
-// Node 22, builtins only. Serves index.html at / and game assets
-// with correct content types; anything missing gets a plain 404.
-import { createServer } from "node:http";
-import { readFile } from "node:fs/promises";
-import { extname, join, normalize } from "node:path";
-import { fileURLToPath } from "node:url";
+// Double Take Harbor — make.fun entrypoint (Node 22, stdlib only).
+// The grader runs this once: hand in the static game plus screenshots and
+// the dossier summary, then exit. No server, nothing long-lived.
 
-const root = join(fileURLToPath(new URL(".", import.meta.url)), "game");
-const port = Number(process.env.PORT) || 8080;
+import { cpSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { buildDossier, DossierError } from './vendor/makefun-game.ts';
 
-const types = {
-  ".html": "text/html; charset=utf-8",
-  ".jpg": "image/jpeg",
-  ".jpeg": "image/jpeg",
-  ".png": "image/png",
-  ".js": "text/javascript; charset=utf-8",
-  ".css": "text/css; charset=utf-8",
-  ".svg": "image/svg+xml",
-  ".ico": "image/x-icon",
-  ".json": "application/json",
+const root = fileURLToPath(new URL('.', import.meta.url));
+const outDir = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
+
+// Stage the deliverables: game/ is required, screenshots/ copied when present.
+mkdirSync(outDir, { recursive: true });
+cpSync(join(root, 'game'), join(outDir, 'game'), { recursive: true });
+
+const shotsFrom = join(root, 'screenshots');
+mkdirSync(join(outDir, 'screenshots'), { recursive: true });
+if (existsSync(shotsFrom)) {
+  cpSync(shotsFrom, join(outDir, 'screenshots'), { recursive: true });
+}
+
+// Caps mirror the scorer's gate so a local run fails exactly where grading would.
+const caps = {
+  text_max_bytes: 163840,
+  screenshots: { max: 4, max_bytes: 262144 },
+  game_max_files: 993,
+  game_max_bytes: 50331648,
+  game_path_max_bytes: 1000,
 };
 
-const server = createServer(async (req, res) => {
-  try {
-    const url = new URL(req.url || "/", "http://localhost");
-    let path = decodeURIComponent(url.pathname);
-    if (path === "/") path = "/index.html";
-    // Resolve inside game/ only — no escaping via ../ segments.
-    const file = normalize(join(root, path));
-    if (!file.startsWith(root)) {
-      res.writeHead(403, { "content-type": "text/plain" });
-      return res.end("Forbidden");
-    }
-    const body = await readFile(file);
-    res.writeHead(200, {
-      "content-type": types[extname(file).toLowerCase()] || "application/octet-stream",
-      "cache-control": "no-cache",
-    });
-    res.end(body);
-  } catch {
-    res.writeHead(404, { "content-type": "text/plain; charset=utf-8" });
-    res.end("404 — not found");
+try {
+  const dossier = buildDossier(outDir, caps);
+  writeFileSync(join(outDir, 'dossier.json'), dossier);
+  console.log(`dossier.json written (${dossier.length} bytes) to ${outDir}`);
+} catch (err) {
+  if (err instanceof DossierError) {
+    console.error(`entry refused: ${err.message}`);
+    process.exit(1);
   }
-});
-
-server.listen(port, () => {
-  console.log(`Double Take Harbor serving game/ on http://localhost:${port}`);
-});
+  throw err;
+}
