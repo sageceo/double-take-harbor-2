@@ -46,6 +46,7 @@ footer{padding:6px 16px 18px;color:#6b5a43;font-size:14px}
 <div class="stat"><small>TIME</small><span id="clock">--:--</span></div>
 <div class="stat"><small>MISTAKES</small><span id="missCount">0</span></div>
 <div class="stat"><small>SCORE</small><span id="scoreCount">0</span></div>
+<div class="stat"><small>BEST</small><span id="bestCount">0</span></div>
 </header>
 <nav id="modeBar"></nav>
 <nav>
@@ -90,6 +91,9 @@ function render(){
  $('leftCount').textContent=active.length-found.size;
  $('missCount').textContent=misses;
  $('scoreCount').textContent=score;
+ let best=0;try{best=+localStorage.getItem('dth-best')||0;
+  if(score>best){best=score;localStorage.setItem('dth-best',best);}}catch(e){}
+ $('bestCount').textContent=best;
  $('hintCount').textContent=hints;
  $('clock').textContent=MODES[mode][2]===0?'∞':fmt(Math.max(0,seconds));
  document.querySelectorAll('.foundTag').forEach(t=>t.textContent=found.size+' / '+active.length+' found');
